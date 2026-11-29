@@ -224,3 +224,21 @@ dialog .panel { margin-block: .6rem; }
   gap: .6rem;
   margin-block: 0 1rem;
 }
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding: .5rem .65rem;
+}
+.entry > .quick-actions { border-top: 1px solid var(--border); }
+.quick-actions button {
+  flex: 1 1 auto;
+  font-size: .8rem;
+  padding-inline: .4rem;
+}
+.quick-actions button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.collection-title > .quick-actions { padding-inline: 0; }

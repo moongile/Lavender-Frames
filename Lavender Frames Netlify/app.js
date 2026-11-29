@@ -93,12 +93,12 @@ function save() {
   profile().items[title.id] = {...rec(title),...patch};
   save();
   if (!redraw) return;
-  const before = document.activeElement?.closest('.entry');
+  const before = document.activeElement?.closest('.entry, .collection-title');
   const sections = [...(before?.querySelectorAll('details[data-section][open]') || [])].map(node => node.dataset.section);
   const interactive = 'summary,button,select,input,textarea,a[href]';
   const position = [...(before?.querySelectorAll(interactive) || [])].indexOf(document.activeElement);
   render();
-  const after = [...$('view').querySelectorAll('.entry')].find(node => node.dataset.id === title.id);
+  const after = [...$('view').querySelectorAll('.entry, .collection-title')].find(node => node.dataset.id === title.id);
   for (const section of sections) {
     const detail = after?.querySelector(`details[data-section="${section}"]`);
     if (detail) detail.open = true;
@@ -322,7 +322,8 @@ function showCollection(view) {
   for (const [id,scope,reason,watchLabel,watch,sourceLabel,source] of curatedCollections[page]) {
     const title = state.catalog.find(item => item.id === id);
     if (!title) continue;
-    const card = el('section',null,'panel');
+    const card = el('section',null,'panel collection-title');
+    card.dataset.id = id;
     const links = el('div',null,'bar');
     links.append(link(watchLabel,watch),link(sourceLabel,source));
     const detail = button('Open catalog entry',() => {
@@ -331,7 +332,7 @@ function showCollection(view) {
       openPage('Browse');
     });
     detail.setAttribute('aria-label','Open catalog entry for '+title.title);
-    card.append(el('h2',title.title),el('p',scope,'muted'),el('p',reason),links,detail);
+    card.append(el('h2',title.title),el('p',scope,'muted'),el('p',reason),links,detail,quickActions(title));
     list.append(card);
   }
   if (!list.children.length) list.append(el('p','No titles from this collection are in your catalog.'));
@@ -650,6 +651,30 @@ function scanPause(signal) {
   });
 }
 
+function quickActions(title) {
+  const actions = el('div',null,'quick-actions');
+  actions.setAttribute('role','group');
+  actions.setAttribute('aria-label','Quick actions for '+title.title);
+  const currentStatus = status(title);
+  if (currentStatus === 'Unwatched' || currentStatus === 'Plan to watch') {
+    const planned = currentStatus === 'Plan to watch';
+    const control = button(planned ? 'On watchlist' : '+ Watchlist',() => {
+      update(title,{status:planned ? 'Unwatched' : 'Plan to watch'});
+    });
+    control.setAttribute('aria-label','Watchlist for '+title.title);
+    control.setAttribute('aria-pressed',String(planned));
+    actions.append(control);
+  }
+  const saved = Boolean(rec(title).favorite);
+  const favorite = button(saved ? '♥ Favorited' : '♡ Favorite',() => {
+    update(title,{favorite:!rec(title).favorite});
+  });
+  favorite.setAttribute('aria-label','Favorite '+title.title);
+  favorite.setAttribute('aria-pressed',String(saved));
+  actions.append(favorite);
+  return actions;
+}
+
 function entry(title) {
   const record = rec(title), article = el('article',null,'entry');
   article.dataset.id = title.id;
@@ -695,7 +720,7 @@ function entry(title) {
   details.open = open.has(title.id);
   if (details.open) showDetails();
   details.ontoggle = showDetails;
-  article.append(details);
+  article.append(details,quickActions(title));
   return article;
 }
 
