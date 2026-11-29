@@ -36,7 +36,12 @@ const previousFeaturedFields = {
     "watchLabel": null
   }
 };
-const featuredIds = ["lf-177", "lf-001", "lf-002", "lf-125"];
+const featuredArt = {
+  'lf-177':'featured-portrait-of-a-lady-on-fire.webp',
+  'lf-001':'featured-simoun.webp',
+  'lf-002':'featured-witch-from-mercury.webp',
+  'lf-125':'featured-she-loves-to-cook.webp'
+};
 const defaultWeights = [50, 30, 20];
 const excludedMedia = ['Manga & comics', 'Video game'];
 const navigation = [['Home', '⌂'], ['Browse', '▦'], ['Discover', '◇'], ['Library', '▤'], ['Stats', '▥']];
@@ -189,16 +194,23 @@ function posterArt(title) {
     [/coming of age/, 'blossoms'], [/slice of life|comedy/, 'slice-of-life'],
     [/romance/, 'romance']
   ];
-  return rules.find(([match]) => match.test(genre))?.[1] || 'general';
+  const genreArt = rules.find(([match]) => match.test(genre))?.[1];
+  if (genreArt && !['romance','slice-of-life'].includes(genreArt)) return genreArt;
+  const storyArt = [
+    ['Horror','night'], ['Psychological complexity','thriller'],
+    ['Domestic intimacy','slice-of-life'], ['Slow burn','romance'],
+    ['Romantic chemistry','romance'], ['Action','forest']
+  ];
+  return storyArt.find(([tag]) => title.tags?.includes(tag))?.[1] || genreArt || 'general';
 }
 
 function placeholder(element, name) {
   element.style.setProperty('--art', `url("assets/placeholders/${name}.webp")`);
 }
 
-function titleList(titles) {
+function titleList(titles, illustrations = {}) {
   const list = el('div',null,'entries');
-  list.append(...titles.map(entry));
+  list.append(...titles.map(title => entry(title,illustrations[title.id])));
   return list;
 }
 
@@ -388,8 +400,8 @@ function home(view) {
   }
   const sectionTitle = el('div',null,'section-title');
   sectionTitle.append(el('h2','Recommended for you'),button('Open Discover',() => openPage('Discover')));
-  const spotlight = featuredIds.map(id => state.catalog.find(title => title.id === id)).filter(Boolean);
-  if (spotlight.length) main.append(el('h2','Featured stories'),titleList(spotlight));
+  const spotlight = Object.keys(featuredArt).map(id => state.catalog.find(title => title.id === id)).filter(Boolean);
+  if (spotlight.length) main.append(el('h2','Featured stories'),titleList(spotlight,featuredArt));
   const curated = el('div',null,'grid');
   for (const [name,art] of [['Sci-Fi & Complex Worldbuilding','science-fiction'],['Slow-Burn Romance','romance']]) {
     const control = button(name,() => openPage(name));
@@ -675,7 +687,7 @@ function quickActions(title) {
   return actions;
 }
 
-function entry(title) {
+function entry(title, illustration) {
   const record = rec(title), article = el('article',null,'entry');
   article.dataset.id = title.id;
   article.dataset.status = status(title);
@@ -684,20 +696,24 @@ function entry(title) {
   const poster = el('div',null,'poster');
   const heading = el('span',title.title,'entry-title');
   const artLabel = el('small',[title.year,'Illustrative artwork'].filter(Boolean).join(' · '),'muted');
-  placeholder(poster,posterArt(title));
   poster.append(heading,artLabel);
-  if (typeof title.art === 'string' && /^https:\/\//i.test(title.art)) {
-    const image = el('img',null,'cover-image');
-    image.alt = '';
-    image.loading = 'lazy';
-    image.onload = () => {
-      poster.classList.add('has-poster');
-      artLabel.textContent = title.year || '';
-    };
-    image.onerror = () => image.remove();
-    image.src = title.art;
-    poster.prepend(image);
-  }
+  const fallback = 'assets/placeholders/'+posterArt(title)+'.webp';
+  const catalogArt = typeof title.art === 'string' && /^https:\/\//i.test(title.art) ? title.art : '';
+  const image = el('img',null,'cover-image');
+  image.alt = '';
+  image.loading = 'lazy';
+  poster.classList.add('has-poster');
+  image.onload = () => {
+    const credit = illustration && image.getAttribute('src') === illustration ? 'Original illustration' :
+      image.getAttribute('src') === fallback ? 'Illustrative artwork' : '';
+    artLabel.textContent = [title.year,credit].filter(Boolean).join(' · ');
+  };
+  image.onerror = () => {
+    if (image.getAttribute('src') !== fallback) image.src = fallback;
+    else image.remove();
+  };
+  image.src = illustration || catalogArt || fallback;
+  poster.prepend(image);
   const caption = el('div',null,'entry-summary-text');
   const publicRating = publicScore(title);
   caption.append(el('span',status(title),'status'),el('small',[
