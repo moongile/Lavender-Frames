@@ -1,0 +1,18 @@
+:root, [data-theme="dark"] {
+ color-scheme: dark;
+ --bg:#141119; --surface:#211B2B; --border:#392C48;
+ --accent:#B59ACD; --on-accent:#141119; --text:#F6F0E8; --muted:#B8AEBF;
+ --unwatched:#F6F0E8; --completed:#929096; --planned:#8BAFE1;
+ --watching:#E5CB7D; --dropped:#DC91AA; --not-interested:#B59ACD;
+ --heading-font:'Playfair Display',Georgia,serif; --body-font:Inter,system-ui,sans-serif;
+ --radius:8px; --poster-ratio:2/3; --space:8px;
+}
+[data-theme="light"] {
+ color-scheme:light;
+ --bg:#F6F0E8; --surface:#FFF9F4; --border:#D8C9DF;
+ --accent:#704784; --on-accent:#FFFFFF; --text:#281C32; --muted:#66566E;
+ --unwatched:#FFFFFF; --completed:#69666D; --planned:#315D98;
+ --watching:#806000; --dropped:#A33F65; --not-interested:#704784;
+}
+.lf-poster {aspect-ratio:var(--poster-ratio); object-fit:cover; border-radius:var(--radius);}
+.lf-focus:focus-visible {outline:3px solid var(--accent);outline-offset:3px;}
