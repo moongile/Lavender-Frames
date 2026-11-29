@@ -200,3 +200,20 @@ dialog .panel { margin-block: .6rem; }
 .collection-stories .panel h2 { font-size: 1.45rem; margin-top: 0; }
 .collection-stories .panel p { margin: 0 0 .6rem; }
 .collection-stories .bar { margin-top: auto; }
+
+.viewing-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: .9rem;
+}
+.viewing-table th, .viewing-table td {
+  border-bottom: 1px solid var(--border);
+  padding: .55rem .3rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.viewing-table th:first-child { width: 37%; }
+.viewing-table td a { display: inline-block; padding-block: .35rem; }
+.viewing-section > p { margin-top: .5rem; }

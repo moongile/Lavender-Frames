@@ -254,6 +254,67 @@ const curatedCollections = {
   ]
 };
 
+const viewingFormats = {
+  'lf-001':['streaming','Japan'], 'lf-002':['streaming','Varies'],
+  'lf-046':['streaming','Varies'], 'lf-055':['streaming','U.S. listing'],
+  'lf-027':['streaming','Varies'], 'lf-022':['digital','U.S. distributor listing'],
+  'lf-177':['streaming','UK'], 'lf-125':['streaming','Japan'],
+  'lf-062':['disc','U.S. distributor listing'], 'lf-139':['streaming','Varies'],
+  'lf-316':['streaming','U.S. listing'], 'lf-341':['digital','U.S. store']
+};
+const formatNames = {streaming:'Streaming',digital:'Digital purchase',disc:'Disc'};
+const curatedViewing = new Map(Object.values(curatedCollections).flat().map(entry => {
+  const [id,, ,label,url] = entry;
+  const [format,region] = viewingFormats[id];
+  return [id,{label,url,format,region,checked:'2026-11-28'}];
+}));
+
+function viewingOptions(title) {
+  const checked = curatedViewing.get(title.id);
+  const options = checked ? [checked] : [];
+  if (validWebUrl(title.watch) && title.watch !== checked?.url) {
+    options.push({label:title.watchLabel || 'Direct viewing source',url:title.watch});
+  }
+  return options;
+}
+
+function matchesViewing(title, filter) {
+  if (!filter) return true;
+  const reviewed = curatedViewing.get(title.id);
+  if (filter === 'reviewed') return Boolean(reviewed);
+  if (filter === 'direct') return Boolean(reviewed || validWebUrl(title.watch));
+  if (filter === 'unknown') return !reviewed && !validWebUrl(title.watch);
+  return reviewed?.format === filter;
+}
+
+function viewingSection(title) {
+  const section = el('section',null,'viewing-section');
+  section.append(el('h3','Where to watch'));
+  const options = viewingOptions(title);
+  if (!options.length) {
+    section.append(el('p','No viewing option has been checked for this title.','muted'));
+    return section;
+  }
+  const table = el('table',null,'viewing-table');
+  const head = el('thead'), headings = el('tr'), body = el('tbody');
+  for (const label of ['Provider','Format','Region','Listing checked']) {
+    const cell = el('th',label);
+    cell.scope = 'col';
+    headings.append(cell);
+  }
+  head.append(headings);
+  for (const option of options) {
+    const row = el('tr'), provider = el('td');
+    provider.append(link(option.label,option.url));
+    row.append(provider,el('td',formatNames[option.format] || 'Unspecified'),
+      el('td',option.region || 'Unspecified'),el('td',option.checked || 'Unverified'));
+    body.append(row);
+  }
+  table.append(head,body);
+  section.append(table,el('p','Listings can change. Access may depend on your region or subscription.','muted'));
+  return section;
+}
+
 function showCollection(view) {
   view.append(button('Back to home',() => openPage('Home')),el('h1',page),
     el('p','Viewing options may vary by region.','muted'));
@@ -642,7 +703,7 @@ function entryDetails(x,d) {
 const r = rec(x);
 if(x.adaptation){let linked=state.catalog.filter(y=>y.id!==x.id&&y.adaptation===x.adaptation);if(linked.length)d.append(el('p','Related adaptations: '+linked.map(y=>y.title+' ('+y.medium+')').join('; ')))}d.append(el('p',[x.country||'Country not documented',x.length||'Runtime not documented',x.year||'Year not documented'].join(' · '),'muted'),el('p',x.synopsis),el('p',[x.classification,x.significance,x.verification].filter(Boolean).join(' · '),'muted'));let st=select(statuses,status(x));st.onchange=()=>update(x,{status:st.value});const favorite = button(r.favorite?'♥ Favorited':'♡ Favorite',()=>update(x,{favorite:!rec(x).favorite}));
 favorite.setAttribute('aria-pressed',String(Boolean(r.favorite)));
-d.append(field('Watch status',st),favorite,el('h3','Your overall rating'),rating(r.rating||0,n=>update(x,{rating:n})));let detail=el('details');detail.dataset.section='ratings';detail.append(el('summary','Detailed ratings & notes'));for(let k of dimensions)detail.append(field(k,rating(r.details?.[k]||0,n=>update(x,{details:{...rec(x).details,[k]:n}}))));for(let k of x.seasons||[]){detail.append(field(k,rating(r.seasons?.[k]||0,n=>update(x,{seasons:{...r.seasons,[k]:n}}))))}let chips=el('div',null,'chips');for(let t of tags){let c=input('','checkbox');c.checked=(r.likes||[]).includes(t);c.onchange=()=>update(x,{likes:c.checked?[...(rec(x).likes||[]),t]:(rec(x).likes||[]).filter(z=>z!==t)},false);let l=el('label');l.append(c,document.createTextNode(t));chips.append(l)}let note=el('textarea');note.value=r.note||'';note.oninput=()=>update(x,{note:note.value},false);detail.append(el('p','What did you enjoy?'),chips,field('Personal notes',note));d.append(detail);let sp=el('details');sp.dataset.section='spoilers';sp.append(el('summary','Spoilers & content notes'),el('p','Outcome: '+(x.outcome||'Not verified')),el('p','Warnings: '+(x.warnings||'Not assessed')),el('p','Fan service: '+(x.fanservice||'Not assessed')+' · Queerbaiting: '+(x.queerbait||'Not assessed')));d.append(sp);let p=prediction(x);d.append(el('p','Match basis: '+p.why+' · Personal '+p.taste+'/100 · Representation '+p.representation+'/100 · Internet '+(p.pub===null?'unavailable':Math.round(p.pub)+'/100')));let sim=state.catalog.filter(y=>y.id!==x.id&&similarity(x,y)>0).sort((a,b)=>similarity(x,b)-similarity(x,a)).slice(0,3);d.append(el('p','Similar: '+sim.map(y=>y.title).join(', ')));let links=el('div',null,'bar');if(validWebUrl(x.watch))links.append(link(x.watchLabel || 'Direct viewing source',x.watch));links.append(link(x.trailer&&!x.trailer.includes('results?')?'Trailer / video link':'Trailer search',x.trailer||'https://www.youtube.com/results?search_query='+encodeURIComponent(x.title+' trailer')),link('Streaming search','https://www.justwatch.com/us/search?q='+encodeURIComponent(x.title)),...(x.medium==='Animation'?[link('AniList search','https://anilist.co/search/anime?search='+encodeURIComponent(x.title))]:[]),link('IMDb search','https://www.imdb.com/find/?q='+encodeURIComponent(x.title)));for(let z of x.sources||[])links.append(link(z.label||'Source',z.url));d.append(links);let pub=el('div',null,'panel');pub.append(el('strong','Internet ratings'));for(let z of (x.public||[]).filter(validRating))pub.append(el('p',`${z.source}: ${z.score}/${z.max} · ${z.count??'unknown'} votes · ${z.date||'undated'}`),link('Source',z.url));if(publicScore(x)===null)pub.append(el('p','No verified rating snapshot yet.'));let mh=el('div');d.append(pub,button('Find artwork & metadata',()=>lookupMetadata(x,mh)),mh,button('Edit title / ratings / artwork',()=>edit(x)));}
+d.append(field('Watch status',st),favorite,el('h3','Your overall rating'),rating(r.rating||0,n=>update(x,{rating:n})));let detail=el('details');detail.dataset.section='ratings';detail.append(el('summary','Detailed ratings & notes'));for(let k of dimensions)detail.append(field(k,rating(r.details?.[k]||0,n=>update(x,{details:{...rec(x).details,[k]:n}}))));for(let k of x.seasons||[]){detail.append(field(k,rating(r.seasons?.[k]||0,n=>update(x,{seasons:{...r.seasons,[k]:n}}))))}let chips=el('div',null,'chips');for(let t of tags){let c=input('','checkbox');c.checked=(r.likes||[]).includes(t);c.onchange=()=>update(x,{likes:c.checked?[...(rec(x).likes||[]),t]:(rec(x).likes||[]).filter(z=>z!==t)},false);let l=el('label');l.append(c,document.createTextNode(t));chips.append(l)}let note=el('textarea');note.value=r.note||'';note.oninput=()=>update(x,{note:note.value},false);detail.append(el('p','What did you enjoy?'),chips,field('Personal notes',note));d.append(detail);let sp=el('details');sp.dataset.section='spoilers';sp.append(el('summary','Spoilers & content notes'),el('p','Outcome: '+(x.outcome||'Not verified')),el('p','Warnings: '+(x.warnings||'Not assessed')),el('p','Fan service: '+(x.fanservice||'Not assessed')+' · Queerbaiting: '+(x.queerbait||'Not assessed')));d.append(sp);let p=prediction(x);d.append(el('p','Match basis: '+p.why+' · Personal '+p.taste+'/100 · Representation '+p.representation+'/100 · Internet '+(p.pub===null?'unavailable':Math.round(p.pub)+'/100')));let sim=state.catalog.filter(y=>y.id!==x.id&&similarity(x,y)>0).sort((a,b)=>similarity(x,b)-similarity(x,a)).slice(0,3);d.append(el('p','Similar: '+sim.map(y=>y.title).join(', ')));let links=el('div',null,'bar');links.append(link(x.trailer&&!x.trailer.includes('results?')?'Trailer / video link':'Trailer search',x.trailer||'https://www.youtube.com/results?search_query='+encodeURIComponent(x.title+' trailer')),link('Streaming search','https://www.justwatch.com/us/search?q='+encodeURIComponent(x.title)),...(x.medium==='Animation'?[link('AniList search','https://anilist.co/search/anime?search='+encodeURIComponent(x.title))]:[]),link('IMDb search','https://www.imdb.com/find/?q='+encodeURIComponent(x.title)));for(let z of x.sources||[])links.append(link(z.label||'Source',z.url));d.append(viewingSection(x),links);let pub=el('div',null,'panel');pub.append(el('strong','Internet ratings'));for(let z of (x.public||[]).filter(validRating))pub.append(el('p',`${z.source}: ${z.score}/${z.max} · ${z.count??'unknown'} votes · ${z.date||'undated'}`),link('Source',z.url));if(publicScore(x)===null)pub.append(el('p','No verified rating snapshot yet.'));let mh=el('div');d.append(pub,button('Find artwork & metadata',()=>lookupMetadata(x,mh)),mh,button('Edit title / ratings / artwork',()=>edit(x)));}
 
 
 function library(view) {
@@ -678,7 +739,7 @@ function library(view) {
     ['country','Country',valuesFor('country')], ['year','Year',valuesFor('year').map(String).sort().reverse()],
     ['decade','Decade',[...new Set(state.catalog.filter(title => title.year).map(title => String(Math.floor(title.year/10)*10)))].sort().reverse()],
     ['release','Release',valuesFor('release')], ['tag','Story element',tags],
-    ['viewing','Viewing source',[['direct','Direct source listed'],['unknown','No direct source listed']]]
+    ['viewing','Where to watch',[['reviewed','Checked listing'],['streaming','Streaming'],['digital','Digital purchase'],['disc','Disc'],['direct','Any viewing link'],['unknown','No viewing link']]]
   ];
   for (const [key,label,values] of definitions) {
     const control = select([['','All'],...values],filters[key]);
@@ -728,7 +789,7 @@ function library(view) {
         (!filters.year || String(title.year) === filters.year) &&
         (!filters.release || title.release === filters.release) &&
         (!filters.tag || (title.tags || []).includes(filters.tag)) &&
-        (!filters.viewing || validWebUrl(title.watch) === (filters.viewing === 'direct'));
+        matchesViewing(title,filters.viewing);
     });
     const hidden = title => (publicScore(title) ?? -1) - Math.log10(1+(title.public||[]).reduce((sum,rating) => sum + Number(rating.count || 0),0))*4;
     const sortValue = {
