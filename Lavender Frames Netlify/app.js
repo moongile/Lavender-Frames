@@ -1,5 +1,42 @@
 
 'use strict';const seed=JSON.parse(document.getElementById('catalog').textContent),$=id=>document.getElementById(id),statuses=['Unwatched','Plan to watch','Currently watching','Completed','Dropped','Not interested'],dimensions=['Story & writing','Sapphic chemistry','Worldbuilding','Visuals & art direction','Ending satisfaction','Character development'],tags=['Worldbuilding','Romantic chemistry','Psychological complexity','Animation style','Mature storytelling','Action','Horror','Political intrigue','Comedy','Slow burn','Tragedy','Domestic intimacy'],key='lavender-frames-media-v1';
+const previousFeaturedFields = {
+  "lf-001": {
+    "verification": "Editorial assessment; source review pending",
+    "release": "Released or unverified",
+    "watch": null,
+    "watchLabel": null
+  },
+  "lf-002": {
+    "verification": "Editorial assessment; source review pending",
+    "season": "",
+    "release": "Released or unverified",
+    "synopsis": "A pilot and her fiancee confront corporate warfare and generational trauma.",
+    "watch": null,
+    "watchLabel": null
+  },
+  "lf-125": {
+    "verification": "Editorial assessment; source review pending",
+    "significance": "Not yet assessed",
+    "season": "",
+    "release": "Released or unverified",
+    "length": "",
+    "synopsis": "Neighbors Nomoto and Kasuga bond through cooking and shared meals.",
+    "watch": null,
+    "watchLabel": null,
+    "trailer": "https://www.youtube.com/results?search_query=She%20Loves%20to%20Cook%2C%20and%20She%20Loves%20to%20Eat%20Live-action%20television+trailer"
+  },
+  "lf-177": {
+    "verification": "Editorial assessment; source review pending",
+    "significance": "Not yet assessed",
+    "release": "Released or unverified",
+    "length": "",
+    "synopsis": "A painter and her subject develop a forbidden romance.",
+    "watch": null,
+    "watchLabel": null
+  }
+};
+const featuredIds = ["lf-177", "lf-001", "lf-002", "lf-125"];
 const defaultWeights = [50, 30, 20];
 const excludedMedia = ['Manga & comics', 'Video game'];
 const navigation = [['Home', '⌂'], ['Browse', '▦'], ['Discover', '◇'], ['Library', '▤'], ['Stats', '▥']];
@@ -22,7 +59,8 @@ if (!state) {
     dark: true,
     catalogEdits: {},
     removedIds: [],
-    seedVersion: 'metadata-1'
+    seedVersion: 'metadata-1',
+    featuredRevision: 1
   };
 }
 let page = 'Home';
@@ -242,6 +280,8 @@ function home(view) {
   }
   const sectionTitle = el('div',null,'section-title');
   sectionTitle.append(el('h2','Recommended for you'),button('Open Discover',() => openPage('Discover')));
+  const spotlight = featuredIds.map(id => state.catalog.find(title => title.id === id)).filter(Boolean);
+  if (spotlight.length) main.append(el('h2','Featured stories'),titleList(spotlight));
   main.append(el('h2','Explore collections'),collectionList,sectionTitle,titleList(recommended('',6)));
 
   const activity = el('section',null,'panel');
@@ -521,7 +561,7 @@ function entry(title) {
   const caption = el('div',null,'entry-summary-text');
   const publicRating = publicScore(title);
   caption.append(el('span',status(title),'status'),el('small',[
-    title.medium || 'Animation', prediction(title).score+'% match',
+    title.medium || 'Animation', title.season, prediction(title).score+'% match',
     record.rating ? 'Your '+record.rating+'/5' : '',
     publicRating === null ? '' : 'Internet '+Math.round(publicRating)+'/100'
   ].filter(Boolean).join(' · ')));
@@ -548,7 +588,7 @@ function entryDetails(x,d) {
 const r = rec(x);
 if(x.adaptation){let linked=state.catalog.filter(y=>y.id!==x.id&&y.adaptation===x.adaptation);if(linked.length)d.append(el('p','Related adaptations: '+linked.map(y=>y.title+' ('+y.medium+')').join('; ')))}d.append(el('p',[x.country||'Country not documented',x.length||'Runtime not documented',x.year||'Year not documented'].join(' · '),'muted'),el('p',x.synopsis),el('p',[x.classification,x.significance,x.verification].filter(Boolean).join(' · '),'muted'));let st=select(statuses,status(x));st.onchange=()=>update(x,{status:st.value});const favorite = button(r.favorite?'♥ Favorited':'♡ Favorite',()=>update(x,{favorite:!rec(x).favorite}));
 favorite.setAttribute('aria-pressed',String(Boolean(r.favorite)));
-d.append(field('Watch status',st),favorite,el('h3','Your overall rating'),rating(r.rating||0,n=>update(x,{rating:n})));let detail=el('details');detail.dataset.section='ratings';detail.append(el('summary','Detailed ratings & notes'));for(let k of dimensions)detail.append(field(k,rating(r.details?.[k]||0,n=>update(x,{details:{...rec(x).details,[k]:n}}))));for(let k of x.seasons||[]){detail.append(field(k,rating(r.seasons?.[k]||0,n=>update(x,{seasons:{...r.seasons,[k]:n}}))))}let chips=el('div',null,'chips');for(let t of tags){let c=input('','checkbox');c.checked=(r.likes||[]).includes(t);c.onchange=()=>update(x,{likes:c.checked?[...(rec(x).likes||[]),t]:(rec(x).likes||[]).filter(z=>z!==t)},false);let l=el('label');l.append(c,document.createTextNode(t));chips.append(l)}let note=el('textarea');note.value=r.note||'';note.oninput=()=>update(x,{note:note.value},false);detail.append(el('p','What did you enjoy?'),chips,field('Personal notes',note));d.append(detail);let sp=el('details');sp.dataset.section='spoilers';sp.append(el('summary','Spoilers & content notes'),el('p','Outcome: '+(x.outcome||'Not verified')),el('p','Warnings: '+(x.warnings||'Not assessed')),el('p','Fan service: '+(x.fanservice||'Not assessed')+' · Queerbaiting: '+(x.queerbait||'Not assessed')));d.append(sp);let p=prediction(x);d.append(el('p','Match basis: '+p.why+' · Personal '+p.taste+'/100 · Representation '+p.representation+'/100 · Internet '+(p.pub===null?'unavailable':Math.round(p.pub)+'/100')));let sim=state.catalog.filter(y=>y.id!==x.id&&similarity(x,y)>0).sort((a,b)=>similarity(x,b)-similarity(x,a)).slice(0,3);d.append(el('p','Similar: '+sim.map(y=>y.title).join(', ')));let links=el('div',null,'bar');if(validWebUrl(x.watch))links.append(link('Direct viewing source',x.watch));links.append(link(x.trailer&&!x.trailer.includes('results?')?'Trailer / video link':'Trailer search',x.trailer||'https://www.youtube.com/results?search_query='+encodeURIComponent(x.title+' trailer')),link('Streaming search','https://www.justwatch.com/us/search?q='+encodeURIComponent(x.title)),...(x.medium==='Animation'?[link('AniList search','https://anilist.co/search/anime?search='+encodeURIComponent(x.title))]:[]),link('IMDb search','https://www.imdb.com/find/?q='+encodeURIComponent(x.title)));for(let z of x.sources||[])links.append(link(z.label||'Source',z.url));d.append(links);let pub=el('div',null,'panel');pub.append(el('strong','Internet ratings'));for(let z of (x.public||[]).filter(validRating))pub.append(el('p',`${z.source}: ${z.score}/${z.max} · ${z.count??'unknown'} votes · ${z.date||'undated'}`),link('Source',z.url));if(publicScore(x)===null)pub.append(el('p','No verified rating snapshot yet.'));let mh=el('div');d.append(pub,button('Find artwork & metadata',()=>lookupMetadata(x,mh)),mh,button('Edit title / ratings / artwork',()=>edit(x)));}
+d.append(field('Watch status',st),favorite,el('h3','Your overall rating'),rating(r.rating||0,n=>update(x,{rating:n})));let detail=el('details');detail.dataset.section='ratings';detail.append(el('summary','Detailed ratings & notes'));for(let k of dimensions)detail.append(field(k,rating(r.details?.[k]||0,n=>update(x,{details:{...rec(x).details,[k]:n}}))));for(let k of x.seasons||[]){detail.append(field(k,rating(r.seasons?.[k]||0,n=>update(x,{seasons:{...r.seasons,[k]:n}}))))}let chips=el('div',null,'chips');for(let t of tags){let c=input('','checkbox');c.checked=(r.likes||[]).includes(t);c.onchange=()=>update(x,{likes:c.checked?[...(rec(x).likes||[]),t]:(rec(x).likes||[]).filter(z=>z!==t)},false);let l=el('label');l.append(c,document.createTextNode(t));chips.append(l)}let note=el('textarea');note.value=r.note||'';note.oninput=()=>update(x,{note:note.value},false);detail.append(el('p','What did you enjoy?'),chips,field('Personal notes',note));d.append(detail);let sp=el('details');sp.dataset.section='spoilers';sp.append(el('summary','Spoilers & content notes'),el('p','Outcome: '+(x.outcome||'Not verified')),el('p','Warnings: '+(x.warnings||'Not assessed')),el('p','Fan service: '+(x.fanservice||'Not assessed')+' · Queerbaiting: '+(x.queerbait||'Not assessed')));d.append(sp);let p=prediction(x);d.append(el('p','Match basis: '+p.why+' · Personal '+p.taste+'/100 · Representation '+p.representation+'/100 · Internet '+(p.pub===null?'unavailable':Math.round(p.pub)+'/100')));let sim=state.catalog.filter(y=>y.id!==x.id&&similarity(x,y)>0).sort((a,b)=>similarity(x,b)-similarity(x,a)).slice(0,3);d.append(el('p','Similar: '+sim.map(y=>y.title).join(', ')));let links=el('div',null,'bar');if(validWebUrl(x.watch))links.append(link(x.watchLabel || 'Direct viewing source',x.watch));links.append(link(x.trailer&&!x.trailer.includes('results?')?'Trailer / video link':'Trailer search',x.trailer||'https://www.youtube.com/results?search_query='+encodeURIComponent(x.title+' trailer')),link('Streaming search','https://www.justwatch.com/us/search?q='+encodeURIComponent(x.title)),...(x.medium==='Animation'?[link('AniList search','https://anilist.co/search/anime?search='+encodeURIComponent(x.title))]:[]),link('IMDb search','https://www.imdb.com/find/?q='+encodeURIComponent(x.title)));for(let z of x.sources||[])links.append(link(z.label||'Source',z.url));d.append(links);let pub=el('div',null,'panel');pub.append(el('strong','Internet ratings'));for(let z of (x.public||[]).filter(validRating))pub.append(el('p',`${z.source}: ${z.score}/${z.max} · ${z.count??'unknown'} votes · ${z.date||'undated'}`),link('Source',z.url));if(publicScore(x)===null)pub.append(el('p','No verified rating snapshot yet.'));let mh=el('div');d.append(pub,button('Find artwork & metadata',()=>lookupMetadata(x,mh)),mh,button('Edit title / ratings / artwork',()=>edit(x)));}
 
 
 function library(view) {
@@ -670,7 +710,7 @@ v.append(el('h3','Research new media'));let t=el('textarea');t.value='Find addit
 function taste(v){v.append(el('h1','Stats'),statCards(),el('h2','Your taste profile'));let a=state.catalog.filter(x=>rec(x).rating);v.append(el('p',a.length?'Average rating: '+(a.reduce((s,x)=>s+rec(x).rating,0)/a.length).toFixed(1)+'/5':'Rate titles to build your profile.'));for(let g of [...new Set(state.catalog.map(x=>x.genre))]){let b=a.filter(x=>x.genre===g);if(b.length)v.append(el('p',g+' · '+b.length+' rated · '+(b.reduce((s,x)=>s+rec(x).rating,0)/b.length).toFixed(1)+'/5'))}v.append(button('Export taste profile',()=>download('lavender-profile.json',{name:state.current,profile:profile()})),button('Export favorites',()=>download('lavender-favorites.json',state.catalog.filter(x=>rec(x).favorite).map(x=>({title:x.title,year:x.year,rating:rec(x).rating||null})))),el('h3','Favorites'));v.append(titleList(state.catalog.filter(x=>rec(x).favorite)))}
 function together(v){v.append(el('h2','Watch together'),button('Import friend profile',()=>choose('friend')));let names=Object.keys(state.profiles).filter(n=>n!==state.current);let sel=select([['','Select local profile'],...names],friend?.local ? friend.name : '');sel.onchange=()=>{friend=sel.value?{name:sel.value,profile:state.profiles[sel.value],local:true}:null;render()};v.append(field('Compare profiles',sel));if(!friend){v.append(el('p','Import a friend’s exported profile or choose another local profile.'));return}let p=friend.profile;v.append(el('p','Comparing with '+friend.name));let common=state.catalog.filter(x=>rec(x).rating&&p.items[x.id]?.rating);v.append(el('p',common.length?'Shared rated titles: '+common.length+' · average rating difference '+(common.reduce((s,x)=>s+Math.abs(rec(x).rating-p.items[x.id].rating),0)/common.length).toFixed(1):'No shared ratings yet.'));state.catalog.filter(x=>['Unwatched','Plan to watch'].includes(status(x))&&['Unwatched','Plan to watch'].includes(p.items[x.id]?.status||'Unwatched')&&!x.verification?.startsWith('Questionable')).sort((a,b)=>Math.min(prediction(b).score,prediction(b,p).score)-Math.min(prediction(a).score,prediction(a,p).score)).slice(0,12).forEach(x=>{let d=el('div',null,'panel');d.append(el('strong',x.title),el('p','Joint match '+Math.min(prediction(x).score,prediction(x,p).score)+'% · You '+prediction(x).score+'% · Friend '+prediction(x,p).score+'%'));v.append(d)})}
 function manage(v){v.append(button('Set TMDB read token (optional)',filmSettings),el('p','Film lookup requires your own TMDB read token. It is not saved or exported. Film metadata supplied by TMDB; this product is not endorsed or certified by TMDB.'),button('Bulk metadata review',bulkReview));v.append(button('Apply bundled catalog enrichment',()=>{for(let fresh of seed){if(!state.removedIds.includes(fresh.id)&&!state.catalog.some(x=>x.id===fresh.id))state.catalog.push({...fresh})}for(let x of state.catalog){let fresh=seed.find(y=>y.id===x.id);if(!fresh)continue;for(let k of ['medium','adaptation','public','sources','classification','verification','tags','country','length','seasons','fanservice','outcome']){if(!state.catalogEdits[x.id]?.includes(k)&&(x[k]==null||x[k]===''||(Array.isArray(x[k])&&!x[k].length))&&fresh[k]!==undefined&&fresh[k]!=='')x[k]=fresh[k]}}save();render()}),el('h2','Manage library'),button('Add title',()=>edit()),button('Import catalog / merge',()=>choose('catalog')),button('Export catalog',()=>download('lavender-catalog.json',state.catalog)),button('Backup everything',()=>download('lavender-backup.json',state)),button('Restore backup',()=>choose('backup')),button('Import profile',()=>choose('profile')),el('p','Expanded media catalog: original animation retained; new media entries are editorial candidates with source review pending. Questionable entries excluded from discovery until reviewed. Five sourced IMDb snapshots included. Representation labels are provisional editorial assessments, not verified evidence. Other ratings and artwork remain pending. No live account sync. On-demand provider lookup is available inside each title; confirm the match before saving.'),el('h3','Review queue'));state.catalog.filter(x=>x.verification!=='Verified').forEach(x=>{let d=el('div',null,'bar');d.append(el('span',x.title+' · '+x.verification),button('Review',()=>edit(x)));v.append(d)})}
-function edit(x){let d=$('editor');d.replaceChildren(el('h2',x?'Edit title':'Add title'));let f=el('form');let fields={};for(let [k,label] of Object.entries({title:'Title',medium:'Medium',adaptation:'Adaptation group',year:'Year',genre:'Genre',length:'Episodes / runtime',country:'Country',season:'Season label',synopsis:'Synopsis',classification:'Canonical / subtext classification',significance:'Relationship prominence',verification:'Verification status',release:'Release status (Upcoming or Released or unverified)',art:'Cover image HTTPS URL',trailer:'Trailer URL',watch:'Direct viewing URL',outcome:'Relationship outcome (spoiler)',warnings:'Content warnings',fanservice:'Fan service',queerbait:'Queerbaiting',tags:'Story tags (comma separated)',seasons:'Season rating labels (comma separated)',sources:'Source links JSON [{label,url}]',public:'Internet ratings JSON [{source,score,max,count,date,url}]'})){let n=['synopsis','sources','public','warnings'].includes(k)?el('textarea'):input();n.value=['sources','public'].includes(k)?JSON.stringify(x?.[k]||[],null,2):Array.isArray(x?.[k])?x[k].join(', '):x?.[k]??'';if(k==='title')n.required=true;fields[k]=n;f.append(field(label,n))}let submit=el('button','Save title');submit.type='submit';f.append(submit);f.onsubmit=e=>{e.preventDefault();try{let o={...x,id:x?.id||'custom-'+crypto.randomUUID(),score:x?.score||3};for(let [k,n] of Object.entries(fields))o[k]=['sources','public'].includes(k)?JSON.parse(n.value):['tags','seasons'].includes(k)?n.value.split(',').map(s=>s.trim()).filter(Boolean):k==='year'?(n.value.trim() ? Number(n.value) : null):n.value.trim();validateTitle(o);if(o.year!==null&&!Number.isInteger(o.year))throw Error('Enter a valid year');if(excludedMedia.includes(o.medium))throw Error('Use a screen-media format');if(state.catalog.some(y=>y.id!==o.id&&sameProduction(y,o)))throw Error('Duplicate title');if(x){state.catalogEdits ||= {};state.catalogEdits[x.id]=[...new Set([...(state.catalogEdits[x.id]||[]),...Object.keys(o).filter(k=>JSON.stringify(o[k])!==JSON.stringify(x[k]))])];state.catalog=state.catalog.map(y=>y.id===x.id?o:y);}else state.catalog.push(o);save();d.close();render()}catch(e){alert(e.message)}};d.append(f,button('Cancel',()=>d.close()));if(x)d.append(button('Remove title',()=>{if(confirm('Remove from catalog? Profile ratings are retained for backups.')){state.removedIds ||= [];state.removedIds.push(x.id);state.catalog=state.catalog.filter(y=>y.id!==x.id);save();d.close();render()}}));d.showModal()}
+function edit(x){let d=$('editor');d.replaceChildren(el('h2',x?'Edit title':'Add title'));let f=el('form');let fields={};for(let [k,label] of Object.entries({title:'Title',medium:'Medium',adaptation:'Adaptation group',year:'Year',genre:'Genre',length:'Episodes / runtime',country:'Country',season:'Season label',synopsis:'Synopsis',classification:'Canonical / subtext classification',significance:'Relationship prominence',verification:'Verification status',release:'Release status (Upcoming or Released or unverified)',art:'Cover image HTTPS URL',trailer:'Trailer URL',watch:'Direct viewing URL',watchLabel:'Viewing link label',outcome:'Relationship outcome (spoiler)',warnings:'Content warnings',fanservice:'Fan service',queerbait:'Queerbaiting',tags:'Story tags (comma separated)',seasons:'Season rating labels (comma separated)',sources:'Source links JSON [{label,url}]',public:'Internet ratings JSON [{source,score,max,count,date,url}]'})){let n=['synopsis','sources','public','warnings'].includes(k)?el('textarea'):input();n.value=['sources','public'].includes(k)?JSON.stringify(x?.[k]||[],null,2):Array.isArray(x?.[k])?x[k].join(', '):x?.[k]??'';if(k==='title')n.required=true;fields[k]=n;f.append(field(label,n))}let submit=el('button','Save title');submit.type='submit';f.append(submit);f.onsubmit=e=>{e.preventDefault();try{let o={...x,id:x?.id||'custom-'+crypto.randomUUID(),score:x?.score||3};for(let [k,n] of Object.entries(fields))o[k]=['sources','public'].includes(k)?JSON.parse(n.value):['tags','seasons'].includes(k)?n.value.split(',').map(s=>s.trim()).filter(Boolean):k==='year'?(n.value.trim() ? Number(n.value) : null):n.value.trim();if(x && o.watch!==x.watch && o.watchLabel===(x.watchLabel||''))o.watchLabel='';validateTitle(o);if(o.year!==null&&!Number.isInteger(o.year))throw Error('Enter a valid year');if(excludedMedia.includes(o.medium))throw Error('Use a screen-media format');if(state.catalog.some(y=>y.id!==o.id&&sameProduction(y,o)))throw Error('Duplicate title');if(x){state.catalogEdits ||= {};state.catalogEdits[x.id]=[...new Set([...(state.catalogEdits[x.id]||[]),...Object.keys(o).filter(k=>JSON.stringify(o[k])!==JSON.stringify(x[k]))])];state.catalog=state.catalog.map(y=>y.id===x.id?o:y);}else state.catalog.push(o);save();d.close();render()}catch(e){alert(e.message)}};d.append(f,button('Cancel',()=>d.close()));if(x)d.append(button('Remove title',()=>{if(confirm('Remove from catalog? Profile ratings are retained for backups.')){state.removedIds ||= [];state.removedIds.push(x.id);state.catalog=state.catalog.filter(y=>y.id!==x.id);save();d.close();render()}}));d.showModal()}
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -694,7 +734,7 @@ function validWebUrl(url) {
 function validateTitle(title, requireId = true) {
   if (!isObject(title) || typeof title.title !== 'string' || !title.title.trim() ||
       ((requireId || title.id != null) && !validId(title.id))) throw Error('Invalid catalog title or ID');
-  for (const key of ['title','medium','genre','season','country','synopsis','release','classification','verification','art','watch','trailer']) {
+  for (const key of ['title','medium','genre','season','country','synopsis','release','classification','verification','art','watch','watchLabel','trailer']) {
     if (title[key] != null && typeof title[key] !== 'string') throw Error('Invalid title field: '+key);
   }
   if (title.year != null && !['number','string'].includes(typeof title.year)) throw Error('Invalid title year');
@@ -758,6 +798,26 @@ function normalizeBackup(backup) {
       }
     }
     backup.seedVersion = 'metadata-1';
+  }
+  if (!backup.featuredRevision) {
+    for (const title of backup.catalog) {
+      const old = previousFeaturedFields[title.id];
+      if (!old) continue;
+      const fresh = seed.find(entry => entry.id === title.id);
+      const locked = backup.catalogEdits[title.id] || [];
+      const previousWatch = title.watch;
+      for (const [field,value] of Object.entries(old)) {
+        if (!locked.includes(field) && (title[field] ?? null) === value &&
+            (field !== 'watchLabel' || (!locked.includes('watch') && (previousWatch ?? null) === old.watch))) {
+          title[field] = fresh[field];
+        }
+      }
+      if (!locked.includes('sources')) {
+        title.sources ||= [];
+        title.sources.push(...fresh.sources.filter(source => !title.sources.some(existing => existing.url === source.url)));
+      }
+    }
+    backup.featuredRevision = 1;
   }
   backup.dark = typeof backup.dark === 'boolean' ? backup.dark : true;
   return backup;
