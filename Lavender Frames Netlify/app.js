@@ -65,7 +65,7 @@ if (!state) {
 }
 let page = 'Home';
 let browseFilters = freshFilters(), libraryFilters = freshFilters();
-let discoveryMedium = '', viewStyle = 'grid', resultLimit = 24;
+let discoveryMedium = '', libraryShortcut = '', viewStyle = 'grid', resultLimit = 24;
 const open = new Set();
 let importMode = '', friend = null;
 
@@ -710,6 +710,33 @@ function library(view) {
   const isLibrary = page === 'Library';
   const filters = isLibrary ? libraryFilters : browseFilters;
   view.append(el('h1',isLibrary ? 'Your library' : 'Browse'));
+  const shortcuts = [
+    ['Watchlist',title => status(title) === 'Plan to watch'],
+    ['Watching',title => status(title) === 'Currently watching'],
+    ['Favorites',title => Boolean(rec(title).favorite)],
+    ['Completed',title => status(title) === 'Completed']
+  ];
+  const shortcutMatch = shortcuts.find(([name]) => name === libraryShortcut)?.[1];
+  if (isLibrary) {
+    const choices = el('div',null,'library-shortcuts');
+    choices.setAttribute('role','group');
+    choices.setAttribute('aria-label','Library shortcuts');
+    for (const [name,matches] of shortcuts) {
+      const active = libraryShortcut === name;
+      const count = state.catalog.filter(matches).length;
+      const control = button(name+' · '+count,() => {
+        libraryShortcut = active ? '' : name;
+        libraryFilters = freshFilters();
+        resultLimit = 24;
+        render();
+        $('view').querySelectorAll('.library-shortcuts button')[shortcuts.findIndex(([label]) => label === name)].focus({preventScroll:true});
+      });
+      control.setAttribute('aria-pressed',String(active));
+      if (active) control.classList.add('active');
+      choices.append(control);
+    }
+    view.append(choices);
+  }
   const top = el('div',null,'browse-top');
   const search = input(filters.q,'search');
   search.placeholder = 'Search titles or stories';
@@ -778,7 +805,8 @@ function library(view) {
     const query = filters.q.trim().toLocaleLowerCase();
     const titles = state.catalog.filter(title => {
       const record = rec(title);
-      return (!isLibrary || Boolean(record.rating || record.favorite || record.note || record.details || record.seasons || record.likes?.length || status(title) !== 'Unwatched')) &&
+      return (!isLibrary || !shortcutMatch || shortcutMatch(title)) &&
+        (!isLibrary || Boolean(record.rating || record.favorite || record.note || record.details || record.seasons || record.likes?.length || status(title) !== 'Unwatched')) &&
         (!filters.medium || (title.medium || 'Animation') === filters.medium) &&
         (!query || [title.title,title.synopsis,...(Array.isArray(title.aliases) ? title.aliases : [])].join(' ').toLocaleLowerCase().includes(query)) &&
         (!filters.genre || title.genre === filters.genre) &&
