@@ -172,6 +172,10 @@ function render() {
   }
   const view = $('view');
   view.replaceChildren();
+  if (Object.hasOwn(curatedCollections,page)) {
+    showCollection(view);
+    return;
+  }
   ({Home:home, Browse:library, Library:library, Discover:discover, Stats:taste, 'Watch Together':together, Manage:manage}[page])(view);
 }
 
@@ -231,6 +235,48 @@ function recommended(medium = '', limit = 12) {
   return [...balanced, ...scores.filter(item => !balanced.includes(item))].slice(0,limit).map(item => item.title);
 }
 
+const curatedCollections = {
+  'Sci-Fi & Complex Worldbuilding': [
+    ['lf-001','2006 anime','The rules of flight, religion and gender shape how the pilots of Simoun experience both war and intimacy.','Bandai Channel (Japan)','https://www.b-ch.com/titles/774/','Official release notes','https://simoun.tv/products/index.html'],
+    ['lf-002','2022–2023 anime, both seasons and prologue','A school run by corporate families makes Suletta and Miorine’s growing relationship inseparable from who controls Gundam technology.','Crunchyroll · Episode 1','https://www.crunchyroll.com/watch/GX9UQZVK4/the-witch-and-the-bride','Official Gundam story guide','https://en.gundam-official.com/witch-from-mercury/'],
+    ['lf-046','Season 1 (2021)','Vi and Caitlyn’s budding attraction crosses the divide between Zaun and Piltover as a new technology disrupts the balance of power.','Netflix · select Season 1','https://www.netflix.com/title/81435684','Netflix Season 1 recap (spoilers)','https://www.netflix.com/tudum/articles/arcane-season-1-recap'],
+    ['lf-055','Book Four: Balance (2014)','The final season tests what coexistence between the spirit and human worlds means as Korra’s bond with Asami takes on romantic significance.','Paramount+ · select Season 4','https://www.paramountplus.com/shows/the-legend-of-korra/episodes/','Co-creator’s note (finale spoilers)','https://bryankonietzko.tumblr.com/post/105916338157/korrasami-is-canon-you-can-celebrate-it'],
+    ['lf-027','2021 anime adaptation','Sorawo and Toriko’s growing attachment is read as subtext in this adaptation, which sends them into a parallel world governed by the logic of urban legends.','Crunchyroll series page','https://www.crunchyroll.com/series/GEXH3WGGV/otherside-picnic','Licensed final episode listing','https://www.crunchyroll.com/watch/G14U42PX2/sorawo-and-toriko'],
+    ['lf-022','Rebellion (2013 sequel film)','Homura’s attachment to Madoka drives a puzzle about how their world works, with her feelings clearer than their reciprocity.','Aniplex · digital purchase options','https://10th.madokamagicausa.com/digital/','Aniplex release synopsis (PDF)','https://aniplexusa.com/pdf/PR_011615_Madoka_Movie_Rebellion.pdf']
+  ],
+  'Slow-Burn Romance': [
+    ['lf-177','2019 film','Marianne and Héloïse fall for each other through the quiet attention of a portrait sitting.','BFI Player (UK subscription)','https://player.bfi.org.uk/subscription/film/watch-portrait-of-a-lady-on-fire-2019-online','Criterion film notes','https://www.criterion.com/films/30469-portrait-of-a-lady-on-fire'],
+    ['lf-125','NHK live-action seasons 1–2 (2022, 2024)','What begins as a practical arrangement over dinner gradually becomes a way for Nomoto and Kasuga to make room for each other.','NHK On Demand (Japan)','https://www.nhk-ondemand.jp/program/P202200312900000/','NHK Enterprises program catalog (PDF)','https://20503037.fs1.hubspotusercontent-na1.net/hubfs/20503037/catalog_PDF/NEP_Catalog_April_2024_for_distribution.pdf'],
+    ['lf-062','2018 anime adaptation','Touko confesses early, but Yuu needs time to understand what she feels and whether it fits her idea of falling in love.','Sentai · complete Blu-ray edition','https://www.sentaifilmworks.com/products/816726027579-bloom-into-you-complete-collection-blu-ray','Sentai series synopsis','https://www.sentaifilmworks.com/blogs/catalog/bloom-into-you'],
+    ['lf-139','2024 Thai television series','Ongsa can speak to Sun more easily online than at school, and their relationship develops as that gap becomes harder to maintain.','GMMTV on YouTube · Episode 1, part 1','https://www.youtube.com/watch?v=KQHxmOA3Yd4','GMMTV official trailer','https://www.gmm-tv.com/contents/VB39K/'],
+    ['lf-316','1985 film','As Vivian waits out a divorce in Reno, Cay’s company gradually opens up a life Vivian hadn’t pictured for herself.','Criterion Channel · film page','https://www.criterionchannel.com/films/I0NW0fBR/desert-hearts','Director Donna Deitch’s film notes','https://donnadeitch.com/desert-hearts'],
+    ['lf-341','Alice Wu’s 2004 film','Wil and Vivian’s courtship grows through the tension between private affection and what Wil feels able to share with her family.','Apple TV · U.S. store listing','https://tv.apple.com/us/movie/saving-face/umc.cmc.6sre5vqh9m2h47v3rr0bp5mkq','Sony Pictures film synopsis','https://www.sonypictures.com/movies/savingface']
+  ]
+};
+
+function showCollection(view) {
+  view.append(button('Back to home',() => openPage('Home')),el('h1',page),
+    el('p','Viewing options may vary by region.','muted'));
+  const list = el('div',null,'collection-stories');
+  for (const [id,scope,reason,watchLabel,watch,sourceLabel,source] of curatedCollections[page]) {
+    const title = state.catalog.find(item => item.id === id);
+    if (!title) continue;
+    const card = el('section',null,'panel');
+    const links = el('div',null,'bar');
+    links.append(link(watchLabel,watch),link(sourceLabel,source));
+    const detail = button('Open catalog entry',() => {
+      browseFilters = {...freshFilters(),q:title.title};
+      open.add(id);
+      openPage('Browse');
+    });
+    detail.setAttribute('aria-label','Open catalog entry for '+title.title);
+    card.append(el('h2',title.title),el('p',scope,'muted'),el('p',reason),links,detail);
+    list.append(card);
+  }
+  if (!list.children.length) list.append(el('p','No titles from this collection are in your catalog.'));
+  view.append(list);
+}
+
 function home(view) {
   const layout = el('div',null,'home-layout');
   const main = el('div',null,'home-main');
@@ -282,7 +328,15 @@ function home(view) {
   sectionTitle.append(el('h2','Recommended for you'),button('Open Discover',() => openPage('Discover')));
   const spotlight = featuredIds.map(id => state.catalog.find(title => title.id === id)).filter(Boolean);
   if (spotlight.length) main.append(el('h2','Featured stories'),titleList(spotlight));
-  main.append(el('h2','Explore collections'),collectionList,sectionTitle,titleList(recommended('',6)));
+  const curated = el('div',null,'grid');
+  for (const [name,art] of [['Sci-Fi & Complex Worldbuilding','science-fiction'],['Slow-Burn Romance','romance']]) {
+    const control = button(name,() => openPage(name));
+    control.className = 'collection';
+    placeholder(control,art);
+    curated.append(control);
+  }
+  main.append(el('h2','Curated collections'),curated,el('h2','Explore by genre and medium'),
+    collectionList,sectionTitle,titleList(recommended('',6)));
 
   const activity = el('section',null,'panel');
   activity.append(el('h2','Your cinema'),statCards(),button('Open stats',() => openPage('Stats')));
